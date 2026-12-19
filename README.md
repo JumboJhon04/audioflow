@@ -1,20 +1,37 @@
 # AudioFlow
 
-AudioFlow will let you paste a direct HTTPS link to a media file, choose an audio bitrate and download an MP3. Local uploads will follow.
+Convert a direct HTTPS link to an MP4 or M4A file into a downloadable MP3 using Node.js, TypeScript and FFmpeg.
 
-## Project status
+## Local setup
 
-Planning and repository setup. There is no runnable app yet.
+Install Node.js 24.2+ and FFmpeg with libmp3lame and ffprobe on PATH.
 
-## First milestone
+```sh
+npm ci
+npm run check
+npm test
+npm start
+```
 
-- Build a Node.js API in TypeScript that accepts direct media URLs.
-- Validate destinations and redirects, enforce size limits and reject unsupported media.
-- Convert the audio track with FFmpeg and clean up temporary files.
-- Test the download flow with a generated media fixture.
+## Convert a file
 
-Use media you own or have permission to download. Streaming platform pages are outside the first milestone.
+Replace the example URL with a direct link to media you have permission to download.
+
+```sh
+curl --fail --output audioflow.mp3 http://127.0.0.1:3000/convert \
+  -H 'Content-Type: application/json' \
+  -d '{"url":"https://example.org/audio.mp4","bitrate":192}'
+```
+
+POST /convert returns audio/mpeg or a JSON error. Choose 128, 192 (default), 256 or 320 kbps. GET /health returns ok.
+
+## Scope
+
+- Public IPv4 over HTTPS on port 443. Redirects, streaming pages and playlists are unsupported.
+- One conversion at a time. Input and output are buffered in memory with limits of 32 MiB and 48 MiB respectively. Download and conversion share a 60-second abort signal.
+- Local development only. Isolate FFmpeg and add authentication and resource quotas before exposing the API publicly.
+- Tests substitute the remote download with a generated MP4 and inspect the real HTTP response using ffprobe.
 
 ## Development
 
-Keep main stable. Create a short-lived branch for each change, write focused Conventional Commits and open a pull request with verification steps before merging.
+Create a short-lived branch from main, use Conventional Commits and open a pull request with verification steps. Next milestones include a browser interface and local uploads.
