@@ -1,0 +1,21 @@
+{
+  "name": "audioflow",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/server.ts",
+    "test": "node --test test/*.test.ts",
+    "check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "ipaddr.js": "^2.5.0"
+  }
+}
