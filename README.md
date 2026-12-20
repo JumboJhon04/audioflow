@@ -108,8 +108,10 @@ requests target `develop`; releases target `main`. The converter currently lives
 on `feature/converter-ui` while its pull request is open.
 
 `feature/youtube-links` is currently stacked on `feature/converter-ui` because
-the initial converter has not reached `develop`. Once that dependency is merged
-with approval, retarget the YouTube feature to `develop` and update its base.
+the initial converter has not reached `develop`. Both feature pull requests target
+`develop`; keep the YouTube pull request in draft and mark its dependency on the
+converter pull request. After that dependency is merged with approval, update the
+YouTube branch from `develop` as needed before requesting its separate merge.
 
 Write Conventional Commits in English (for example, `feat: use an orange converter
 theme`) without adding Codex as a coauthor. Include verification steps in pull
