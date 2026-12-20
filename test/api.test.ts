@@ -55,6 +55,13 @@ test("converts a generated MP4 through the HTTP API", async (t) => {
     });
   assert.equal((await post("tone.mp4", 99)).status, 400);
   assert.equal((await post("bad", 128)).status, 422);
+  const upload = await fetch("http://127.0.0.1:" + address.port + "/convert", {
+    method: "POST",
+    headers: { "Content-Type": "application/octet-stream", "X-Bitrate": "256" },
+    body: new Uint8Array(input),
+  });
+  assert.equal(upload.status, 200);
+  assert.equal(upload.headers.get("content-type"), "audio/mpeg");
   const result = await post("tone.mp4", 192);
   assert.equal(result.status, 200);
   const info = execFileSync(

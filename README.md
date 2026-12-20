@@ -13,7 +13,9 @@ npm test
 npm start
 ```
 
-## Convert a file
+Visit http://127.0.0.1:3000 to paste a direct link or upload a local MP4 or M4A file. Choose a bitrate, convert, preview and download the MP3.
+
+## Convert from the command line
 
 Replace the example URL with a direct link to media you have permission to download.
 
@@ -34,4 +36,4 @@ POST /convert returns audio/mpeg or a JSON error. Choose 128, 192 (default), 256
 
 ## Development
 
-Create a short-lived branch from main, use Conventional Commits and open a pull request with verification steps. Next milestones include a browser interface and local uploads.
+Create a short-lived branch from main, use Conventional Commits and open a pull request with verification steps.

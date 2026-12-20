@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+const page = readFileSync(new URL("../index.html", import.meta.url));
 import { createServer } from "node:http";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -68,6 +70,15 @@ export function api(load = download) {
       res
         .writeHead(status, { "Content-Type": "application/json" })
         .end(JSON.stringify({ error }));
+    if (req.method === "GET" && req.url === "/") {
+      res
+        .writeHead(200, {
+          "Content-Type": "text/html; charset=utf-8",
+          "X-Frame-Options": "DENY",
+        })
+        .end(page);
+      return;
+    }
     if (req.method === "GET" && req.url === "/health") {
       res.end("ok");
       return;
@@ -76,7 +87,11 @@ export function api(load = download) {
       fail(404, "Unknown route");
       return;
     }
-    if (req.headers["content-type"]?.split(";")[0] !== "application/json") {
+    const upload = req.headers["content-type"] === "application/octet-stream";
+    if (
+      !upload &&
+      req.headers["content-type"]?.split(";")[0] !== "application/json"
+    ) {
       fail(415, "Expected JSON");
       return;
     }
@@ -89,20 +104,28 @@ export function api(load = download) {
     res.on("close", () => cancel.abort());
     const signal = AbortSignal.any([cancel.signal, AbortSignal.timeout(60000)]);
     try {
-      let body = "";
-      req.setEncoding("utf8");
+      const chunks: Buffer[] = [];
+      let size = 0;
       for await (const part of req.iterator({ destroyOnReturn: false })) {
-        body += part;
-        if (body.length > 8192) throw new Failure(413, "Request too large");
+        size += part.length;
+        if (size > (upload ? 32 * 1024 * 1024 : 8192))
+          throw new Failure(413, "Request too large");
+        chunks.push(part);
       }
-      const { url, bitrate = 192 } = JSON.parse(body) ?? {};
-      const link = parseLink(url);
+      const body = Buffer.concat(chunks);
+      const { url, bitrate = 192 } = upload
+        ? { bitrate: Number(req.headers["x-bitrate"] ?? 192), url: null }
+        : (JSON.parse(body.toString()) ?? {});
       if (![128, 192, 256, 320].includes(bitrate))
         throw new Failure(400, "Invalid bitrate");
       if (busy) throw new Failure(429, "Try again later");
       busy = true;
       acquired = true;
-      const mp3 = await convert(await load(link, signal), bitrate, signal);
+      const mp3 = await convert(
+        upload ? body : await load(parseLink(url), signal),
+        bitrate,
+        signal,
+      );
       res
         .writeHead(200, {
           "Content-Type": "audio/mpeg",

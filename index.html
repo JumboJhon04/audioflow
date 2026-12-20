@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="es">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>AudioFlow · Convertidor MP3</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(ellipse at top, #222046, transparent 60%), #0e0e18;
+      color: #f7f6ff;
+      font: 16px system-ui;
+      min-height: 100vh;
+    }
+    main {
+      width: min(600px, 92%);
+      margin: auto;
+      padding: 7vh 0;
+    }
+    header {
+      text-align: center;
+      font-size: 22px;
+      font-weight: 750;
+      letter-spacing: -1px;
+    }
+    span {
+      color: #bca4ff;
+    }
+    #wave {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 95px;
+      gap: 4px;
+      margin: 20px auto;
+    }
+    i {
+      width: 4px;
+      border-radius: 10px;
+      background: linear-gradient(#9af9ea, #a488ff);
+    }
+    h1 {
+      text-align: center;
+      font-size: clamp(32px, 6vw, 48px);
+      letter-spacing: -2px;
+      margin: 0 0 30px;
+    }
+    form {
+      background: #1b1b2a;
+      border: 1px solid #37364d;
+      border-radius: 24px;
+      padding: clamp(16px, 5vw, 32px);
+    }
+    nav,
+    section {
+      display: flex;
+      gap: 6px;
+    }
+    nav,
+    input {
+      background: #10101d;
+      border-radius: 13px;
+      padding: 5px;
+    }
+    button,
+    a,
+    input {
+      font: inherit;
+      color: inherit;
+      border: 0;
+      border-radius: 10px;
+      padding: 13px;
+      min-width: 0;
+    }
+    button,
+    a {
+      flex: 1;
+      background: #29293e;
+      cursor: pointer;
+      font-weight: 600;
+      text-align: center;
+      text-decoration: none;
+    }
+    nav button {
+      background: none;
+      color: #bbb8cf;
+    }
+    button[aria-pressed="true"] {
+      background: #413763;
+      color: white;
+    }
+    section button {
+      font-size: 14px;
+      padding: 12px 1px;
+    }
+    section button[aria-pressed="true"] {
+      box-shadow: inset 0 0 0 1px #b396ff;
+      color: #dbcaff;
+    }
+    label {
+      display: block;
+      margin: 24px 0 10px;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    input {
+      width: 100%;
+      padding: 16px;
+      border: 1px solid #45435e;
+    }
+    small {
+      display: block;
+      color: #b6b3cb;
+      margin: 10px 0;
+      font-size: 13px;
+    }
+    #go,
+    a {
+      display: block;
+      background: #b69aff;
+      color: #171225;
+      width: 100%;
+      margin-top: 25px;
+      padding: 16px;
+    }
+    button:hover,
+    a:hover {
+      filter: brightness(1.15);
+    }
+    button:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+    audio {
+      width: 100%;
+      margin-top: 16px;
+    }
+    a {
+      background: #82ebd6;
+      margin-top: 10px;
+    }
+    [hidden],
+    output:empty {
+      display: none;
+    }
+    output {
+      display: block;
+      margin-top: 16px;
+    }
+    fieldset {
+      padding: 0;
+      border: 0;
+      margin: 0;
+      min-width: 0;
+    }
+  </style>
+  <main>
+    <header>Audio<span>Flow</span></header>
+    <div id="wave" aria-hidden="true"></div>
+    <h1>Tu audio en <span>MP3</span></h1>
+    <form>
+      <fieldset>
+        <nav>
+          <button type="button" aria-pressed="true">Enlace</button
+          ><button type="button" aria-pressed="false">Archivo local</button>
+        </nav>
+        <label for="link" id="caption">Enlace directo</label>
+        <input
+          id="link"
+          type="url"
+          required
+          pattern="https://.+"
+          placeholder="https://ejemplo.com/video.mp4"
+        />
+        <input
+          id="file"
+          type="file"
+          accept=".mp4,.m4a"
+          required
+          hidden
+          disabled
+        />
+        <small>MP4 o M4A · Hasta 32 MiB · Usá contenido autorizado.</small>
+        <small id="hint"
+          >Solo HTTPS directo, sin redirecciones ni páginas de streaming.</small
+        >
+        <label>Calidad de audio (kbps)</label>
+        <section>
+          <button type="button">128</button
+          ><button type="button" aria-pressed="true">192</button
+          ><button type="button">256</button><button type="button">320</button>
+        </section>
+        <button id="go">Convertir a MP3 →</button>
+      </fieldset>
+      <output aria-live="polite"></output>
+      <div hidden id="result">
+        <audio controls></audio><a download="audioflow.mp3">Descargar MP3 ↓</a>
+      </div>
+    </form>
+  </main>
+  <script>
+    const $ = (s) => document.querySelector(s),
+      form = $("form"),
+      link = $("#link"),
+      file = $("#file"),
+      out = $("output"),
+      result = $("#result");
+    for (let n = -18; n <= 18; n++) {
+      const bar = document.createElement("i");
+      bar.style.height =
+        6 +
+        (19 - Math.abs(n)) * 4 * (0.4 + 0.6 * Math.abs(Math.cos(n * 1.22))) +
+        "px";
+      $("#wave").append(bar);
+    }
+    function resetResult() {
+      out.textContent = "";
+      result.hidden = true;
+      const audio = $("audio");
+      audio.pause();
+      if (audio.src) URL.revokeObjectURL(audio.src);
+      audio.removeAttribute("src");
+    }
+    form.oninput = resetResult;
+    for (const button of document.querySelectorAll("button[type=button]"))
+      button.onclick = () => {
+        resetResult();
+        for (const item of button.parentElement.children)
+          item.setAttribute("aria-pressed", String(item === button));
+        const local = $("nav button:last-child").ariaPressed === "true";
+        link.hidden = link.disabled = $("#hint").hidden = local;
+        file.hidden = file.disabled = !local;
+        $("#caption").htmlFor = local ? "file" : "link";
+        $("#caption").textContent = local
+          ? "Seleccioná el archivo"
+          : "Enlace directo";
+      };
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      resetResult();
+      const bitrate = Number($("section [aria-pressed=true]").textContent),
+        local = link.disabled,
+        media = file.files[0];
+      if (local && media.size > 33554432) {
+        out.textContent = "El archivo supera los 32 MiB.";
+        return;
+      }
+      $("fieldset").disabled = true;
+      out.textContent = local ? "Convirtiendo…" : "Descargando y convirtiendo…";
+      try {
+        const response = await fetch("/convert", {
+          method: "POST",
+          headers: local
+            ? {
+                "Content-Type": "application/octet-stream",
+                "X-Bitrate": String(bitrate),
+              }
+            : { "Content-Type": "application/json" },
+          body: local ? media : JSON.stringify({ url: link.value, bitrate }),
+        });
+        if (!response.ok) {
+          out.textContent =
+            {
+              400: "Revisá el enlace HTTPS público.",
+              413: "Se superó el límite de tamaño.",
+              422: "No se pudo extraer el audio. Revisá el formato o el enlace directo.",
+              429: "Ya hay una conversión en curso.",
+              504: "Se agotó el tiempo.",
+            }[response.status] ||
+            "No se pudo procesar el contenido. Probá con un archivo local.";
+          return;
+        }
+        const blob = await response.blob();
+        $("audio").src = $("a").href = URL.createObjectURL(blob);
+        result.hidden = false;
+        out.textContent =
+          "MP3 listo · " +
+          bitrate +
+          " kbps · " +
+          (blob.size / 1048576).toFixed(2) +
+          " MiB";
+      } catch {
+        out.textContent = "No se pudo conectar con el servidor.";
+      } finally {
+        $("fieldset").disabled = false;
+      }
+    };
+  </script>
+</html>
