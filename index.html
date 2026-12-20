@@ -825,7 +825,6 @@
               </button>
               <button type="button" data-source="url" aria-pressed="false">
                 <svg aria-hidden="true"><use href="#icon-link" /></svg>Enlace
-                directo
               </button>
             </div>
             <div id="file-panel">
@@ -849,22 +848,23 @@
               </label>
             </div>
             <div id="url-panel" hidden>
-              <label for="link">Enlace HTTPS al archivo</label>
+              <label for="link">Enlace de YouTube o a un archivo</label>
               <input
                 id="link"
                 type="url"
-                placeholder="https://ejemplo.com/video.mp4"
+                placeholder="https://www.youtube.com/watch?v=…"
                 required
                 disabled
                 aria-describedby="link-help"
               />
               <p class="link-help" id="link-help">
-                El enlace debe abrir o descargar un
-                <strong>MP4 o M4A</strong> de hasta 32 MiB, sin
-                redirecciones.<br /><strong
-                  >Los enlaces de YouTube, Instagram y otras páginas todavía no
-                  están soportados.</strong
-                >
+                <strong>YouTube:</strong> un video público de hasta 20 minutos y
+                32 MiB de audio descargado, sin restricciones de edad; también
+                admite enlaces cortos y Shorts. No admite listas ni
+                transmisiones en vivo.<br />
+                <strong>Archivo directo:</strong> MP4 o M4A por HTTPS, hasta 32
+                MiB y sin redirecciones. Instagram y otras plataformas todavía
+                no están soportadas.
               </p>
             </div>
             <fieldset class="quality-group">
@@ -1086,7 +1086,7 @@
         }
         if (!local && new URL(link.value).protocol !== "https:") {
           showStatus(
-            "Usá un enlace HTTPS directo al archivo MP4 o M4A.",
+            "Usá un enlace HTTPS de YouTube o a un archivo MP4 o M4A.",
             "error",
           );
           link.focus();
@@ -1113,8 +1113,17 @@
             body: local ? media : JSON.stringify({ url: link.value, bitrate }),
           });
           if (!response.ok) {
+            const problem = await response.json().catch(() => ({}));
+            const sourceMessages = {
+              YOUTUBE_URL_INVALID:
+                "Pegá el enlace de un solo video de YouTube, como youtube.com/watch?v=… o youtu.be/…; no el de un canal o una lista.",
+              YTDLP_UNAVAILABLE:
+                "Falta yt-dlp en el servidor. Instalalo y reiniciá AudioFlow para convertir enlaces de YouTube.",
+              YOUTUBE_UNAVAILABLE:
+                "No pudimos obtener este video de YouTube. Debe ser público, sin restricciones, de hasta 20 minutos y 32 MiB de audio. YouTube también puede bloquear la descarga; podés probar con Archivo local.",
+            };
             const messages = {
-              400: "El enlace debe ser HTTPS y apuntar a un archivo público. Las páginas de YouTube y otras plataformas todavía no están soportadas.",
+              400: "Usá un enlace HTTPS a un archivo público o a un video de YouTube.",
               413: "El archivo supera el límite de tamaño. Probá con uno de hasta 32 MiB.",
               422: local
                 ? "No encontramos audio convertible. Revisá que el MP4 o M4A tenga una pista de audio válida."
@@ -1125,7 +1134,8 @@
               504: "La conversión tardó demasiado. Probá con un archivo más pequeño.",
             };
             showStatus(
-              messages[response.status] ||
+              sourceMessages[problem.code] ||
+                messages[response.status] ||
                 "No pudimos completar la conversión. Probá de nuevo con un archivo local.",
               "error",
             );

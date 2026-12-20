@@ -7,6 +7,7 @@ import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { download, Failure, parseLink } from "./download.ts";
+import { downloadYouTube, parseYouTubeLink } from "./youtube.ts";
 
 async function convert(data: Buffer, bitrate: number, signal: AbortSignal) {
   if (data.toString("ascii", 4, 8) !== "ftyp")
@@ -63,13 +64,13 @@ async function convert(data: Buffer, bitrate: number, signal: AbortSignal) {
   }
 }
 
-export function api(load = download) {
+export function api(load = download, loadYouTube = downloadYouTube) {
   let busy = false;
   return createServer(async (req, res) => {
-    const fail = (status: number, error: string) =>
+    const fail = (status: number, error: string, code?: string) =>
       res
         .writeHead(status, { "Content-Type": "application/json" })
-        .end(JSON.stringify({ error }));
+        .end(JSON.stringify({ error, code }));
     if (req.method === "GET" && req.url === "/") {
       res
         .writeHead(200, {
@@ -121,8 +122,14 @@ export function api(load = download) {
       if (busy) throw new Failure(429, "Try again later");
       busy = true;
       acquired = true;
+      const source = upload ? null : parseLink(url);
+      const youtube = source && parseYouTubeLink(source);
       const mp3 = await convert(
-        upload ? body : await load(parseLink(url), signal),
+        upload
+          ? body
+          : youtube
+            ? await loadYouTube(youtube, signal)
+            : await load(source!, signal),
         bitrate,
         signal,
       );
@@ -134,7 +141,7 @@ export function api(load = download) {
         .end(mp3);
     } catch (e) {
       if (signal.aborted) fail(504, "Conversion timed out");
-      else if (e instanceof Failure) fail(e.status, e.message);
+      else if (e instanceof Failure) fail(e.status, e.message, e.code);
       else if (e instanceof SyntaxError) fail(400, "Invalid JSON");
       else fail(502, "Media processing failed");
     } finally {

@@ -5,9 +5,11 @@ import ipaddr from "ipaddr.js";
 
 export class Failure extends Error {
   declare status: number;
-  constructor(status: number, message: string) {
+  declare code?: string;
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
