@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { api } from "../src/server.ts";
-import { checkAddress, parseLink } from "../src/download.ts";
+import { checkAddress, Failure, parseLink } from "../src/download.ts";
 
 test("rejects unsafe destinations", () => {
   for (const ip of [
@@ -38,8 +38,15 @@ test("converts a generated MP4 through the HTTP API", async (t) => {
     "mp4",
     "pipe:1",
   ]);
-  const server = api(async (url) =>
-    url.pathname === "/tone.mp4" ? input : Buffer.from("bad"),
+  const youtubeCalls: string[] = [];
+  const server = api(
+    async (url) => (url.pathname === "/tone.mp4" ? input : Buffer.from("bad")),
+    async (url) => {
+      youtubeCalls.push(url.href);
+      if (url.searchParams.get("v") === "unavailable")
+        throw new Failure(503, "yt-dlp unavailable", "YTDLP_UNAVAILABLE");
+      return input;
+    },
   ).listen(0, "127.0.0.1");
   t.after(() => {
     server.close();
@@ -72,4 +79,38 @@ test("converts a generated MP4 through the HTTP API", async (t) => {
   const [audio] = JSON.parse(info.toString()).streams;
   assert.equal(audio.codec_name, "mp3");
   assert.equal(audio.bit_rate, "192000");
+
+  const youtubePost = (url: string) =>
+    fetch("http://127.0.0.1:" + address.port + "/convert", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url, bitrate: 320 }),
+    });
+  const invalid = await youtubePost(
+    "https://www.youtube.com/playlist?list=PLtest",
+  );
+  assert.equal(invalid.status, 400);
+  assert.equal((await invalid.json()).code, "YOUTUBE_URL_INVALID");
+  assert.equal(youtubeCalls.length, 0);
+
+  const missingTool = await youtubePost("https://youtu.be/unavailable");
+  assert.equal(missingTool.status, 503);
+  assert.equal((await missingTool.json()).code, "YTDLP_UNAVAILABLE");
+
+  const youtube = await youtubePost("https://youtu.be/aqz-KE-bpKQ?si=tracking");
+  assert.equal(youtube.status, 200);
+  const youtubeInfo = execFileSync(
+    "ffprobe",
+    ["-v", "error", "-show_streams", "-of", "json", "pipe:0"],
+    {
+      input: Buffer.from(await youtube.arrayBuffer()),
+    },
+  );
+  const [youtubeAudio] = JSON.parse(youtubeInfo.toString()).streams;
+  assert.equal(youtubeAudio.codec_name, "mp3");
+  assert.equal(youtubeAudio.bit_rate, "320000");
+  assert.deepEqual(youtubeCalls, [
+    "https://www.youtube.com/watch?v=unavailable",
+    "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+  ]);
 });
