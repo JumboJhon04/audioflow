@@ -1,0 +1,1158 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#171715" />
+    <title>AudioFlow · Tu video, solo audio</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #171715;
+        --surface: #22221f;
+        --text: #f6f2e9;
+        --muted: #b5b3a8;
+        --line: #42423a;
+        --orange: #ff9a3d;
+        --ink: #21160c;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background:
+          radial-gradient(ellipse at 5% 60%, #3c291926, transparent 55%),
+          var(--bg);
+        color: var(--text);
+        font:
+          15px/1.6 "Segoe UI",
+          system-ui,
+          sans-serif;
+      }
+      button,
+      input,
+      a {
+        font: inherit;
+      }
+      button,
+      a,
+      label[for="file"] {
+        -webkit-tap-highlight-color: transparent;
+      }
+      button,
+      a {
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      svg {
+        width: 22px;
+        height: 22px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex-shrink: 0;
+      }
+      .icons {
+        position: absolute;
+        width: 0;
+        height: 0;
+        overflow: hidden;
+      }
+      .wrap {
+        width: min(1180px, calc(100% - 80px));
+        margin: auto;
+      }
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 28px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 23px;
+        font-weight: 750;
+        letter-spacing: -1px;
+      }
+      .brand-mark {
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        color: var(--ink);
+        background: var(--orange);
+      }
+      .brand em {
+        color: var(--orange);
+        font-style: normal;
+      }
+      .top-note {
+        color: var(--muted);
+        font-size: 12px;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 1fr 1.08fr;
+        align-items: center;
+        gap: clamp(32px, 6vw, 88px);
+        padding: 54px 0 64px;
+      }
+      .eyebrow {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        color: var(--orange);
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 2px;
+      }
+      .eyebrow::before {
+        content: "";
+        width: 22px;
+        height: 1px;
+        background: currentColor;
+      }
+      h1 {
+        font-size: clamp(48px, 5.5vw, 76px);
+        line-height: 1.05;
+        letter-spacing: -4px;
+        font-weight: 750;
+        margin: 24px 0;
+      }
+      h1 span {
+        color: var(--orange);
+      }
+      .intro {
+        color: var(--muted);
+        max-width: 360px;
+        font-size: 16px;
+        line-height: 1.8;
+      }
+      .record-scene {
+        position: relative;
+        height: 245px;
+        display: grid;
+        place-items: center;
+        margin: 26px 0 16px;
+        isolation: isolate;
+      }
+      .record-scene::before {
+        content: "";
+        position: absolute;
+        inset: 10px 35px;
+        background: radial-gradient(ellipse, #ff9a3d18, transparent 68%);
+        z-index: -1;
+      }
+      .record {
+        width: 220px;
+        height: 220px;
+        border-radius: 50%;
+        position: relative;
+        transform: rotate(-18deg);
+        background: repeating-radial-gradient(
+          circle,
+          #242420 0 1px,
+          #151513 2px 4px
+        );
+        border: 1px solid #454239;
+        box-shadow:
+          12px 18px 40px #0005,
+          inset 0 0 0 9px #1a1a17;
+      }
+      .record::before {
+        content: "";
+        position: absolute;
+        inset: 68px;
+        border-radius: 50%;
+        background: var(--orange);
+        box-shadow:
+          0 0 0 7px #161613,
+          0 0 0 8px #39372f;
+      }
+      .record::after {
+        content: "";
+        position: absolute;
+        width: 9px;
+        height: 9px;
+        border: 5px solid var(--ink);
+        border-radius: 50%;
+        background: var(--bg);
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        box-sizing: content-box;
+      }
+      .record-label {
+        position: absolute;
+        top: 80px;
+        width: 100%;
+        text-align: center;
+        font-size: 9px;
+        letter-spacing: 3px;
+        font-weight: 800;
+        color: var(--ink);
+      }
+      .wave {
+        position: absolute;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        width: 100%;
+        height: 100px;
+        z-index: -1;
+      }
+      .wave i {
+        width: 3px;
+        flex-shrink: 0;
+        border-radius: 5px;
+        background: var(--orange);
+        opacity: 0.65;
+      }
+      .disc-note {
+        position: absolute;
+        right: 6%;
+        bottom: 13px;
+        transform: rotate(-7deg);
+        background: var(--orange);
+        color: var(--ink);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        padding: 6px 15px;
+        border-radius: 3px;
+      }
+      .benefits {
+        display: flex;
+        gap: 24px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .benefits span {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .benefits svg {
+        width: 16px;
+        height: 16px;
+        color: var(--orange);
+      }
+      .converter {
+        background: var(--surface);
+        padding: 30px;
+        border: 1px solid var(--line);
+        border-radius: 30px;
+        box-shadow: 0 24px 70px #0002;
+      }
+      .form-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        margin-bottom: 25px;
+      }
+      h2 {
+        font-size: 21px;
+        letter-spacing: -0.6px;
+        margin: 0;
+      }
+      .format-tag {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 10px;
+        color: var(--muted);
+        letter-spacing: 1px;
+        white-space: nowrap;
+      }
+      .format-tag svg {
+        width: 14px;
+        height: 14px;
+        color: var(--orange);
+      }
+      fieldset {
+        border: 0;
+        padding: 0;
+        margin: 0;
+        min-width: 0;
+      }
+      legend {
+        padding: 0;
+      }
+      .step-label {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font-size: 13px;
+        font-weight: 650;
+        margin-bottom: 14px;
+      }
+      .step-label span {
+        display: grid;
+        place-items: center;
+        border: 1px solid #555448;
+        border-radius: 50%;
+        width: 21px;
+        height: 21px;
+        font-size: 10px;
+        color: var(--muted);
+      }
+      .source-tabs {
+        display: flex;
+        gap: 4px;
+        background: #171715;
+        border-radius: 50px;
+        padding: 5px;
+        margin-bottom: 17px;
+      }
+      .source-tabs button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 50%;
+        padding: 10px 8px;
+        border: 1px solid transparent;
+        border-radius: 50px;
+        background: transparent;
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .source-tabs svg {
+        width: 16px;
+        height: 16px;
+      }
+      .source-tabs [aria-pressed="true"] {
+        color: var(--text);
+        background: #39382f;
+        border-color: #514d40;
+        box-shadow: 0 2px 5px #0003;
+      }
+      .dropzone {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 169px;
+        padding: 20px;
+        border: 1px dashed #666050;
+        border-radius: 18px;
+        text-align: center;
+        background: #ffffff02;
+        cursor: pointer;
+        transition:
+          background 0.2s,
+          border-color 0.2s;
+      }
+      .dropzone:hover,
+      .dropzone.dragging {
+        border-color: var(--orange);
+        background: #ff9a3d09;
+      }
+      .upload-icon {
+        display: grid;
+        place-items: center;
+        width: 42px;
+        height: 42px;
+        background: #ff9a3d12;
+        border-radius: 50%;
+        color: var(--orange);
+        margin-bottom: 10px;
+      }
+      .dropzone strong {
+        font-size: 13px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      .dropzone strong span {
+        color: var(--orange);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .dropzone small {
+        color: var(--muted);
+        font-size: 11px;
+        margin-top: 4px;
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+        border: 0;
+      }
+      .dropzone:focus-within {
+        outline: 2px solid var(--orange);
+        outline-offset: 4px;
+      }
+      #url-panel > label {
+        display: block;
+        font-size: 12px;
+        margin-bottom: 8px;
+      }
+      input[type="url"] {
+        width: 100%;
+        min-width: 0;
+        padding: 13px 14px;
+        border-radius: 12px;
+        background: #171715;
+        color: var(--text);
+        border: 1px solid #5b574a;
+        font-size: 13px;
+      }
+      input::placeholder {
+        color: #9f9b8e;
+        opacity: 1;
+      }
+      .link-help {
+        font-size: 11px;
+        color: var(--muted);
+        line-height: 1.7;
+        margin: 10px 0 0;
+      }
+      .link-help strong {
+        color: var(--text);
+        font-weight: 500;
+      }
+      .quality-group {
+        margin-top: 26px;
+        padding-top: 23px;
+        border-top: 1px solid var(--line);
+      }
+      .quality-group legend {
+        float: left;
+        width: 100%;
+      }
+      .quality-group::after {
+        content: "";
+        display: block;
+        clear: both;
+      }
+      .quality-scale {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        clear: both;
+        position: relative;
+        margin: 4px -4px 18px;
+      }
+      .quality-scale::before {
+        content: "";
+        position: absolute;
+        height: 2px;
+        background: #555145;
+        top: 15px;
+        left: 12.5%;
+        right: 12.5%;
+      }
+      .quality {
+        position: relative;
+        display: flex;
+        align-items: center;
+        flex-direction: column;
+        text-align: center;
+        cursor: pointer;
+        padding: 4px;
+        min-width: 0;
+      }
+      .quality input {
+        appearance: none;
+        width: 22px;
+        height: 22px;
+        border: 2px solid #797260;
+        border-radius: 50%;
+        background: var(--surface);
+        margin: 0 0 9px;
+        cursor: pointer;
+        position: relative;
+        z-index: 1;
+      }
+      .quality input:checked {
+        border-color: var(--orange);
+        background: var(--orange);
+        box-shadow: inset 0 0 0 5px var(--surface);
+      }
+      .quality:has(:checked) strong {
+        color: var(--orange);
+      }
+      .quality strong {
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .quality small {
+        color: var(--muted);
+        font-size: 10px;
+      }
+      .quality-detail {
+        border-left: 2px solid var(--orange);
+        padding-left: 13px;
+        margin: 0 0 12px;
+      }
+      #quality-title {
+        display: block;
+        font-weight: 600;
+        font-size: 13px;
+      }
+      #quality-description {
+        color: var(--muted);
+        font-size: 12px;
+        margin: 3px 0 8px;
+        line-height: 1.65;
+      }
+      #quality-size {
+        font-size: 11px;
+        color: #e4c4a0;
+        font-variant-numeric: tabular-nums;
+      }
+      .quality-note {
+        color: var(--muted);
+        font-size: 10px;
+        line-height: 1.6;
+        margin: 13px 0 20px;
+      }
+      .primary {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        width: 100%;
+        padding: 14px 18px;
+        border-radius: 50px;
+        border: 0;
+        color: var(--ink);
+        background: var(--orange);
+        font-weight: 750;
+        font-size: 14px;
+        text-decoration: none;
+        transition:
+          background 0.2s,
+          transform 0.2s;
+      }
+      .primary:hover {
+        background: #ffae63;
+        transform: translateY(-1px);
+      }
+      .primary svg {
+        width: 18px;
+        height: 18px;
+      }
+      button:disabled,
+      fieldset:disabled .dropzone {
+        opacity: 0.6;
+        cursor: wait;
+      }
+      :focus-visible {
+        outline: 2px solid var(--orange);
+        outline-offset: 4px;
+      }
+      .privacy {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        margin: 11px 0 0;
+        font-size: 10px;
+        color: var(--muted);
+      }
+      .privacy svg {
+        width: 12px;
+        height: 12px;
+      }
+      output {
+        display: block;
+        font-size: 12px;
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin-top: 16px;
+        background: #ffffff06;
+        overflow-wrap: anywhere;
+      }
+      output[data-state="error"] {
+        color: #ffc5ac;
+        background: #b54c2015;
+        border-left: 2px solid #ef9066;
+      }
+      output[data-state="success"] {
+        color: #e9d6b5;
+      }
+      output[data-state="busy"]::before {
+        content: "";
+        display: inline-block;
+        width: 11px;
+        height: 11px;
+        margin-right: 8px;
+        border: 2px solid #ff9a3d33;
+        border-top-color: var(--orange);
+        border-radius: 50%;
+        vertical-align: middle;
+        animation: spin 0.9s linear infinite;
+      }
+      audio {
+        display: block;
+        width: 100%;
+        height: 42px;
+        margin: 15px 0;
+      }
+      #download {
+        background: transparent;
+        border: 1px solid var(--orange);
+        color: var(--orange);
+        padding: 10px;
+        font-size: 12px;
+      }
+      #download:hover {
+        background: #ff9a3d0d;
+      }
+      footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 15px;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        padding: 19px 0 25px;
+        font-size: 11px;
+      }
+      footer span:last-child {
+        color: #d9c0a3;
+      }
+      [hidden],
+      output:empty {
+        display: none !important;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+      @media (max-width: 900px) {
+        .wrap {
+          width: min(660px, calc(100% - 40px));
+        }
+        main {
+          grid-template-columns: 1fr;
+          gap: 30px;
+          padding-top: 36px;
+        }
+        .hero {
+          position: relative;
+        }
+        h1 {
+          font-size: 58px;
+          max-width: 380px;
+        }
+        .intro {
+          max-width: 350px;
+        }
+        .record-scene {
+          position: absolute;
+          right: -5px;
+          top: 30px;
+          width: 180px;
+          height: 220px;
+          opacity: 0.25;
+          z-index: -1;
+        }
+        .record {
+          width: 170px;
+          height: 170px;
+        }
+        .record::before {
+          inset: 50px;
+        }
+        .record-label {
+          top: 60px;
+          font-size: 8px;
+        }
+        .wave,
+        .disc-note {
+          display: none;
+        }
+        .benefits {
+          margin-top: 25px;
+        }
+      }
+      @media (max-width: 420px) {
+        .wrap {
+          width: calc(100% - 28px);
+        }
+        .topbar {
+          padding: 20px 0;
+        }
+        .brand {
+          font-size: 21px;
+        }
+        .top-note {
+          font-size: 9px;
+          letter-spacing: 0.5px;
+        }
+        h1 {
+          font-size: 49px;
+          letter-spacing: -2.5px;
+        }
+        .intro {
+          font-size: 14px;
+        }
+        .converter {
+          padding: 21px 18px;
+          border-radius: 24px;
+        }
+        .form-heading {
+          gap: 8px;
+        }
+        h2 {
+          font-size: 20px;
+        }
+        .format-tag {
+          font-size: 9px;
+        }
+        .quality strong {
+          font-size: 10px;
+        }
+        footer {
+          align-items: flex-start;
+          flex-direction: column;
+          gap: 4px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="icon-wave" viewBox="0 0 24 24">
+        <path d="M4 10v4m4-8v12m4-15v18m4-15v12m4-8v4" />
+      </symbol>
+      <symbol id="icon-upload" viewBox="0 0 24 24">
+        <path
+          d="M12 16V3m-5 5 5-5 5 5M4 15v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"
+        />
+      </symbol>
+      <symbol id="icon-link" viewBox="0 0 24 24">
+        <path
+          d="m10 13 4-4m-6 7-1 1a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0m0 12a4 4 0 0 0 6 0l5-5a4 4 0 0 0-6-6l-1 1"
+          transform="translate(1 0) scale(.9)"
+        />
+      </symbol>
+      <symbol id="icon-arrow" viewBox="0 0 24 24">
+        <path d="M4 12h16m-6-6 6 6-6 6" />
+      </symbol>
+      <symbol id="icon-check" viewBox="0 0 24 24">
+        <path d="m5 12 4 4L19 6" />
+      </symbol>
+      <symbol id="icon-lock" viewBox="0 0 24 24">
+        <rect x="5" y="10" width="14" height="11" rx="3" />
+        <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2" />
+      </symbol>
+      <symbol id="icon-download" viewBox="0 0 24 24">
+        <path d="M12 3v13m-5-5 5 5 5-5M4 17v4h16v-4" />
+      </symbol>
+    </svg>
+    <div class="wrap">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark"
+            ><svg aria-hidden="true"><use href="#icon-wave" /></svg></span
+          ><span>Audio<em>Flow</em></span>
+        </div>
+        <span class="top-note">Menos video. Más audio.</span>
+      </header>
+      <main>
+        <section class="hero" aria-labelledby="hero-title">
+          <div class="eyebrow">De video a tu playlist</div>
+          <h1 id="hero-title">Quedate con<br />lo que <span>suena.</span></h1>
+          <p class="intro">
+            Esa charla, ese ritmo, esa idea. Convertí tus videos en un MP3 para
+            llevar a todas partes.
+          </p>
+          <div class="record-scene" aria-hidden="true">
+            <div class="wave"></div>
+            <div class="record">
+              <span class="record-label">AUDIOFLOW</span>
+            </div>
+            <span class="disc-note">EL AUDIO SIGUE CON VOS ↗</span>
+          </div>
+          <div class="benefits">
+            <span
+              ><svg aria-hidden="true"><use href="#icon-check" /></svg>Sin crear
+              una cuenta</span
+            ><span
+              ><svg aria-hidden="true"><use href="#icon-check" /></svg>Escuchá
+              antes de guardar</span
+            >
+          </div>
+        </section>
+        <form class="converter" aria-labelledby="converter-title">
+          <div class="form-heading">
+            <h2 id="converter-title">Tu próximo MP3</h2>
+            <span class="format-tag"
+              >MP4 / M4A
+              <svg aria-hidden="true"><use href="#icon-arrow" /></svg> MP3</span
+            >
+          </div>
+          <fieldset id="controls">
+            <div class="step-label"><span>1</span>Elegí de dónde viene</div>
+            <div class="source-tabs" role="group" aria-label="Origen del audio">
+              <button type="button" data-source="file" aria-pressed="true">
+                <svg aria-hidden="true"><use href="#icon-upload" /></svg>Archivo
+                local
+              </button>
+              <button type="button" data-source="url" aria-pressed="false">
+                <svg aria-hidden="true"><use href="#icon-link" /></svg>Enlace
+                directo
+              </button>
+            </div>
+            <div id="file-panel">
+              <label for="file" class="dropzone" id="dropzone">
+                <span class="upload-icon"
+                  ><svg aria-hidden="true"><use href="#icon-upload" /></svg
+                ></span>
+                <strong id="file-title"
+                  >Arrastrá tu video o <span>elegí un archivo</span></strong
+                >
+                <small id="file-info">MP4 o M4A con audio · Hasta 32 MiB</small>
+                <input
+                  class="sr-only"
+                  id="file"
+                  type="file"
+                  accept=".mp4,.m4a"
+                  required
+                  aria-label="Elegir archivo MP4 o M4A"
+                  aria-describedby="file-info"
+                />
+              </label>
+            </div>
+            <div id="url-panel" hidden>
+              <label for="link">Enlace HTTPS al archivo</label>
+              <input
+                id="link"
+                type="url"
+                placeholder="https://ejemplo.com/video.mp4"
+                required
+                disabled
+                aria-describedby="link-help"
+              />
+              <p class="link-help" id="link-help">
+                El enlace debe abrir o descargar un
+                <strong>MP4 o M4A</strong> de hasta 32 MiB, sin
+                redirecciones.<br /><strong
+                  >Los enlaces de YouTube, Instagram y otras páginas todavía no
+                  están soportados.</strong
+                >
+              </p>
+            </div>
+            <fieldset class="quality-group">
+              <legend class="step-label">
+                <span>2</span>Encontrá tu equilibrio
+              </legend>
+              <div class="quality-scale">
+                <label class="quality"
+                  ><input
+                    type="radio"
+                    name="bitrate"
+                    value="128"
+                    aria-describedby="quality-detail"
+                  /><strong>Liviano</strong><small>128 kbps</small></label
+                >
+                <label class="quality"
+                  ><input
+                    type="radio"
+                    name="bitrate"
+                    value="192"
+                    checked
+                    aria-describedby="quality-detail"
+                  /><strong>Equilibrado</strong><small>192 kbps</small></label
+                >
+                <label class="quality"
+                  ><input
+                    type="radio"
+                    name="bitrate"
+                    value="256"
+                    aria-describedby="quality-detail"
+                  /><strong>Alta</strong><small>256 kbps</small></label
+                >
+                <label class="quality"
+                  ><input
+                    type="radio"
+                    name="bitrate"
+                    value="320"
+                    aria-describedby="quality-detail"
+                  /><strong>Máxima</strong><small>320 kbps</small></label
+                >
+              </div>
+              <div
+                class="quality-detail"
+                id="quality-detail"
+                aria-live="polite"
+              >
+                <strong id="quality-title">Para escuchar todos los días</strong>
+                <p id="quality-description">
+                  Recomendado para empezar: buen equilibrio entre detalle y
+                  espacio.
+                </p>
+                <span id="quality-size"
+                  >≈ 1,44 MB por minuto · 7,2 MB en 5 min</span
+                >
+              </div>
+              <p class="quality-note">
+                Más kbps = menos compresión y más peso. No recupera detalle
+                perdido en el original. Tamaños estimados; pueden variar
+                ligeramente.
+              </p>
+            </fieldset>
+            <button class="primary" id="go" type="submit">
+              <span id="go-text">Crear mi MP3</span
+              ><svg aria-hidden="true"><use href="#icon-arrow" /></svg>
+            </button>
+            <p class="privacy">
+              <svg aria-hidden="true"><use href="#icon-lock" /></svg>Conversión
+              en tu servidor local · Sin guardar tus archivos
+            </p>
+          </fieldset>
+          <output aria-live="polite" aria-atomic="true"></output>
+          <div id="result" hidden>
+            <audio controls aria-label="Escuchar el MP3 convertido"></audio
+            ><a class="primary" id="download" download="audioflow.mp3"
+              ><svg aria-hidden="true"><use href="#icon-download" /></svg
+              >Guardar MP3</a
+            >
+          </div>
+        </form>
+      </main>
+      <footer>
+        <span>Hecho para que el audio te acompañe.</span
+        ><span>Usá contenido propio o que tengas permiso de convertir.</span>
+      </footer>
+    </div>
+    <script>
+      const $ = (selector) => document.querySelector(selector);
+      const form = $("form"),
+        file = $("#file"),
+        link = $("#link"),
+        out = $("output"),
+        result = $("#result");
+      const quality = {
+        128: {
+          title: "Más minutos, menos espacio",
+          description:
+            "Ideal para voz, charlas y podcasts cuando querés un archivo pequeño.",
+        },
+        192: {
+          title: "Para escuchar todos los días",
+          description:
+            "Recomendado para empezar: buen equilibrio entre detalle y espacio.",
+        },
+        256: {
+          title: "Más espacio para la música",
+          description:
+            "Menos compresión para música y mezclas con más matices.",
+        },
+        320: {
+          title: "El mayor bitrate disponible",
+          description:
+            "La menor compresión de estas opciones. Elegilo si el peso no es un problema.",
+        },
+      };
+      const number = new Intl.NumberFormat("es", { maximumFractionDigits: 2 });
+      let audioUrl;
+      for (let n = -30; n <= 30; n++) {
+        const bar = document.createElement("i");
+        bar.style.height =
+          5 +
+          (31 - Math.abs(n)) *
+            2.2 *
+            (0.3 + 0.7 * Math.abs(Math.cos(n * 1.22))) +
+          "px";
+        $(".wave").append(bar);
+      }
+      function showStatus(message, state) {
+        out.textContent = message;
+        out.dataset.state = state;
+      }
+      function resetResult() {
+        out.textContent = "";
+        delete out.dataset.state;
+        result.hidden = true;
+        $("audio").pause();
+        $("audio").removeAttribute("src");
+        $("#download").removeAttribute("href");
+        if (audioUrl) URL.revokeObjectURL(audioUrl);
+        audioUrl = undefined;
+      }
+      function updateQuality() {
+        const bitrate = Number($("input[name=bitrate]:checked").value);
+        $("#quality-title").textContent = quality[bitrate].title;
+        $("#quality-description").textContent = quality[bitrate].description;
+        const perMinute = (bitrate * 60) / 8000;
+        $("#quality-size").textContent =
+          `≈ ${number.format(perMinute)} MB por minuto · ${number.format(perMinute * 5)} MB en 5 min`;
+      }
+      for (const button of document.querySelectorAll("[data-source]")) {
+        button.onclick = () => {
+          resetResult();
+          const local = button.dataset.source === "file";
+          for (const option of document.querySelectorAll("[data-source]"))
+            option.setAttribute("aria-pressed", String(option === button));
+          $("#file-panel").hidden = file.disabled = !local;
+          $("#url-panel").hidden = link.disabled = local;
+        };
+      }
+      for (const radio of document.querySelectorAll("input[name=bitrate]"))
+        radio.onchange = () => {
+          resetResult();
+          updateQuality();
+        };
+      link.oninput = () => {
+        link.setCustomValidity("");
+        resetResult();
+      };
+      function selectFile() {
+        resetResult();
+        file.setCustomValidity("");
+        const media = file.files[0];
+        if (!media) {
+          $("#file-title").innerHTML =
+            "Arrastrá tu video o <span>elegí un archivo</span>";
+          $("#file-info").textContent = "MP4 o M4A con audio · Hasta 32 MiB";
+          return;
+        }
+        $("#file-title").textContent = media.name;
+        $("#file-info").textContent =
+          `${number.format(media.size / 1048576)} MiB · Hacé clic para cambiarlo`;
+        if (!/\.(mp4|m4a)$/i.test(media.name))
+          file.setCustomValidity("Elegí un archivo MP4 o M4A con audio.");
+        else if (media.size > 33554432)
+          file.setCustomValidity(
+            "El archivo supera los 32 MiB. Elegí uno más pequeño.",
+          );
+        if (file.validationMessage) showStatus(file.validationMessage, "error");
+      }
+      file.onchange = selectFile;
+      const dropzone = $("#dropzone");
+      for (const eventName of ["dragenter", "dragover"])
+        dropzone.addEventListener(eventName, (event) => {
+          event.preventDefault();
+          if (!$("#controls").disabled) dropzone.classList.add("dragging");
+        });
+      dropzone.addEventListener("dragleave", () =>
+        dropzone.classList.remove("dragging"),
+      );
+      dropzone.addEventListener("drop", (event) => {
+        event.preventDefault();
+        dropzone.classList.remove("dragging");
+        if ($("#controls").disabled || !event.dataTransfer.files.length) return;
+        if (event.dataTransfer.files.length !== 1) {
+          showStatus("Elegí un solo archivo por conversión.", "error");
+          return;
+        }
+        file.files = event.dataTransfer.files;
+        selectFile();
+      });
+      form.onsubmit = async (event) => {
+        event.preventDefault();
+        resetResult();
+        const local = !file.disabled,
+          media = file.files[0];
+        const bitrate = Number($("input[name=bitrate]:checked").value);
+        if (local && !media) {
+          showStatus("Elegí un archivo para continuar.", "error");
+          return;
+        }
+        if (!local && new URL(link.value).protocol !== "https:") {
+          showStatus(
+            "Usá un enlace HTTPS directo al archivo MP4 o M4A.",
+            "error",
+          );
+          link.focus();
+          return;
+        }
+        $("#controls").disabled = true;
+        form.setAttribute("aria-busy", "true");
+        $("#go-text").textContent = "Creando tu MP3…";
+        showStatus(
+          local
+            ? "Extrayendo el audio. Tu MP3 está en camino…"
+            : "Descargando el archivo y preparando tu MP3…",
+          "busy",
+        );
+        try {
+          const response = await fetch("/convert", {
+            method: "POST",
+            headers: local
+              ? {
+                  "Content-Type": "application/octet-stream",
+                  "X-Bitrate": String(bitrate),
+                }
+              : { "Content-Type": "application/json" },
+            body: local ? media : JSON.stringify({ url: link.value, bitrate }),
+          });
+          if (!response.ok) {
+            const messages = {
+              400: "El enlace debe ser HTTPS y apuntar a un archivo público. Las páginas de YouTube y otras plataformas todavía no están soportadas.",
+              413: "El archivo supera el límite de tamaño. Probá con uno de hasta 32 MiB.",
+              422: local
+                ? "No encontramos audio convertible. Revisá que el MP4 o M4A tenga una pista de audio válida."
+                : "No pudimos leer el audio. El enlace debe entregar un MP4 o M4A con audio, sin redirecciones ni páginas intermedias.",
+              429: "Hay otra conversión en curso. Esperá un momento y volvé a intentar.",
+              500: "FFmpeg no está disponible en el servidor. Revisá la instalación y reiniciá AudioFlow.",
+              502: "No pudimos descargar el archivo. Comprobá que el enlace sea público, directo y accesible, o usá Archivo local.",
+              504: "La conversión tardó demasiado. Probá con un archivo más pequeño.",
+            };
+            showStatus(
+              messages[response.status] ||
+                "No pudimos completar la conversión. Probá de nuevo con un archivo local.",
+              "error",
+            );
+            return;
+          }
+          const blob = await response.blob();
+          audioUrl = URL.createObjectURL(blob);
+          $("audio").src = $("#download").href = audioUrl;
+          $("#download").download = local
+            ? media.name.replace(/\.(mp4|m4a)$/i, "") + ".mp3"
+            : "audioflow.mp3";
+          result.hidden = false;
+          showStatus(
+            `Listo para escuchar · ${bitrate} kbps · ${number.format(blob.size / 1000000)} MB`,
+            "success",
+          );
+        } catch {
+          showStatus(
+            "Se perdió la conexión con AudioFlow. Comprobá que el servidor siga encendido y volvé a intentar.",
+            "error",
+          );
+        } finally {
+          $("#controls").disabled = false;
+          form.setAttribute("aria-busy", "false");
+          $("#go-text").textContent = "Crear mi MP3";
+        }
+      };
+    </script>
+  </body>
+</html>
