@@ -65,7 +65,7 @@ test("runs the restricted YouTube downloader and forwards its cancellation signa
       return { stdout: media };
     },
   );
-  assert.equal(result, media);
+  assert.equal(result.data, media);
 });
 
 test("reports unavailable tools, oversized downloads and skipped videos", async () => {

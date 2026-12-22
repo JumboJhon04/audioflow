@@ -1,3 +1,8 @@
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Reporter } from "./progress.ts";
+import type { Readable } from "node:stream";
 import {
   execFile,
   type ExecFileOptionsWithBufferEncoding,
@@ -38,25 +43,37 @@ type Runner = (
   command: string,
   args: string[],
   options: ExecFileOptionsWithBufferEncoding,
-) => Promise<{ stdout: Buffer }>;
+) => Promise<{ stdout: Buffer }> & { child?: { stderr: Readable | null } };
 
 export async function downloadYouTube(
   url: URL,
   signal: AbortSignal,
   run: Runner = promisify(execFile),
+  report: Reporter = () => {},
 ) {
   const canonical = parseYouTubeLink(url);
   if (!canonical)
     throw new Failure(400, "Expected a YouTube URL", "YOUTUBE_URL_INVALID");
+  const dir = await mkdtemp(join(tmpdir(), "audioflow-title-"));
+  const titlePath = join(dir, "title.json");
   try {
-    const { stdout } = await run(
+    const pending = run(
       process.env.YTDLP_PATH || "yt-dlp",
       [
         "--ignore-config",
         "--no-plugin-dirs",
         "--no-cache-dir",
         "--no-playlist",
-        "--no-progress",
+        "--progress",
+        "--newline",
+        "--progress-delta",
+        "0.2",
+        "--progress-template",
+        "download:AF_PROGRESS:%(progress._percent_str)s",
+        "--print-to-file",
+        "before_dl:%(title)j",
+        titlePath,
+        "--no-simulate",
         "--no-warnings",
         "--no-colors",
         "--no-remote-components",
@@ -90,14 +107,42 @@ export async function downloadYouTube(
         windowsHide: true,
       },
     );
+    let partial = "",
+      lastPercent = -1;
+    pending.child?.stderr?.on("data", (chunk: Buffer) => {
+      partial += chunk.toString();
+      const lines = partial.split(/[\r\n]+/);
+      partial = lines.pop() ?? "";
+      if (partial.length > 8192) partial = "";
+      for (const line of lines) {
+        const match = line.match(/^AF_PROGRESS:\s*(\d+(?:\.\d+)?)%/);
+        if (!match) continue;
+        const percent = Math.min(100, Math.floor(Number(match[1])));
+        if (percent !== lastPercent) {
+          report({ stage: "downloading", percent });
+          lastPercent = percent;
+        }
+      }
+    });
+    const { stdout } = await pending;
     if (!stdout.length)
       throw new Failure(
         422,
         "YouTube video is unavailable or exceeds limits",
         "YOUTUBE_UNAVAILABLE",
       );
-    return stdout;
+    let title: string | undefined;
+    try {
+      const value: unknown = JSON.parse(
+        (await readFile(titlePath, "utf8")).trim(),
+      );
+      if (typeof value === "string") title = value;
+    } catch {
+      /* A missing title must not discard valid audio. */
+    }
+    return { data: stdout, title };
   } catch (error) {
+    if (signal.aborted) throw signal.reason;
     if (error instanceof Failure) throw error;
     const code = (error as NodeJS.ErrnoException).code;
     if (code === "ENOENT")
@@ -109,5 +154,7 @@ export async function downloadYouTube(
       "Cannot download this YouTube video",
       "YOUTUBE_UNAVAILABLE",
     );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
   }
 }

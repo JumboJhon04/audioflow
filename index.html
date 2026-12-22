@@ -606,6 +606,39 @@
         vertical-align: middle;
         animation: spin 0.9s linear infinite;
       }
+      #activity {
+        margin-top: 20px;
+      }
+      .progress-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 12px;
+      }
+      #cancel {
+        background: transparent;
+        color: var(--orange);
+        border: 1px solid var(--line);
+        border-radius: 30px;
+        padding: 7px 15px;
+      }
+      progress {
+        width: 100%;
+        height: 8px;
+        accent-color: var(--orange);
+        margin-top: 10px;
+      }
+      #activity small {
+        display: block;
+        font-size: 10px;
+        color: var(--muted);
+      }
+      #result-name {
+        overflow-wrap: anywhere;
+        font-size: 13px;
+        color: var(--orange);
+      }
       audio {
         display: block;
         width: 100%;
@@ -935,8 +968,21 @@
               en tu servidor local · Sin guardar tus archivos
             </p>
           </fieldset>
+          <div id="activity" hidden>
+            <div class="progress-heading">
+              <span id="progress-label">Preparando…</span
+              ><button type="button" id="cancel">Cancelar</button>
+            </div>
+            <progress
+              id="progress"
+              max="100"
+              aria-label="Avance de la etapa actual"
+            ></progress>
+            <small>El porcentaje corresponde a la etapa actual.</small>
+          </div>
           <output aria-live="polite" aria-atomic="true"></output>
           <div id="result" hidden>
+            <p id="result-name"></p>
             <audio controls aria-label="Escuchar el MP3 convertido"></audio
             ><a class="primary" id="download" download="audioflow.mp3"
               ><svg aria-hidden="true"><use href="#icon-download" /></svg
@@ -980,7 +1026,13 @@
         },
       };
       const number = new Intl.NumberFormat("es", { maximumFractionDigits: 2 });
-      let audioUrl;
+      let audioUrl, activeController;
+      $("#cancel").onclick = () => {
+        if (activeController) {
+          $("#cancel").disabled = true;
+          activeController.abort();
+        }
+      };
       for (let n = -30; n <= 30; n++) {
         const bar = document.createElement("i");
         bar.style.height =
@@ -1092,6 +1144,45 @@
           link.focus();
           return;
         }
+        const controller = new AbortController();
+        activeController = controller;
+        const conversionId = crypto.randomUUID();
+        const events = new EventSource("/progress/" + conversionId);
+        let lastStage;
+        const labels = {
+          uploading: "Cargando archivo",
+          downloading: "Descargando audio",
+          converting: "Convirtiendo a MP3",
+          done: "Recibiendo tu MP3",
+        };
+        events.onmessage = (event) => {
+          if (controller.signal.aborted || activeController !== controller)
+            return;
+          const progress = JSON.parse(event.data);
+          if (progress.stage === "error") {
+            events.close();
+            return;
+          }
+          if (!(progress.stage in labels)) return;
+          const label = labels[progress.stage];
+          if (lastStage !== progress.stage) {
+            showStatus(label + "…", "busy");
+            lastStage = progress.stage;
+          }
+          $("#progress-label").textContent =
+            label +
+            (Number.isFinite(progress.percent)
+              ? ` · ${progress.percent}%`
+              : "…");
+          if (Number.isFinite(progress.percent))
+            $("#progress").value = progress.percent;
+          else $("#progress").removeAttribute("value");
+          if (progress.stage === "done") events.close();
+        };
+        $("#activity").hidden = false;
+        $("#progress").removeAttribute("value");
+        $("#progress-label").textContent = "Preparando…";
+        $("#cancel").disabled = false;
         $("#controls").disabled = true;
         form.setAttribute("aria-busy", "true");
         $("#go-text").textContent = "Creando tu MP3…";
@@ -1102,14 +1193,34 @@
           "busy",
         );
         try {
+          await new Promise((resolve) => {
+            const finish = () => {
+              clearTimeout(timer);
+              controller.signal.removeEventListener("abort", finish);
+              resolve();
+            };
+            const timer = setTimeout(finish, 1500);
+            events.onopen = finish;
+            events.onerror = () => {
+              events.close();
+              finish();
+            };
+            controller.signal.addEventListener("abort", finish, { once: true });
+          });
+          controller.signal.throwIfAborted();
           const response = await fetch("/convert", {
+            signal: controller.signal,
             method: "POST",
             headers: local
               ? {
                   "Content-Type": "application/octet-stream",
                   "X-Bitrate": String(bitrate),
+                  "X-Conversion-Id": conversionId,
                 }
-              : { "Content-Type": "application/json" },
+              : {
+                  "Content-Type": "application/json",
+                  "X-Conversion-Id": conversionId,
+                },
             body: local ? media : JSON.stringify({ url: link.value, bitrate }),
           });
           if (!response.ok) {
@@ -1144,20 +1255,37 @@
           const blob = await response.blob();
           audioUrl = URL.createObjectURL(blob);
           $("audio").src = $("#download").href = audioUrl;
+          const encodedName = response.headers
+            .get("Content-Disposition")
+            ?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+          let serverName;
+          try {
+            if (encodedName) serverName = decodeURIComponent(encodedName);
+          } catch {}
           $("#download").download = local
             ? media.name.replace(/\.(mp4|m4a)$/i, "") + ".mp3"
-            : "audioflow.mp3";
+            : serverName || "audioflow.mp3";
+          $("#result-name").textContent = $("#download").download;
           result.hidden = false;
           showStatus(
             `Listo para escuchar · ${bitrate} kbps · ${number.format(blob.size / 1000000)} MB`,
             "success",
           );
         } catch {
-          showStatus(
-            "Se perdió la conexión con AudioFlow. Comprobá que el servidor siga encendido y volvé a intentar.",
-            "error",
-          );
+          if (controller.signal.aborted)
+            showStatus(
+              "Conversión cancelada. Podés elegir otro archivo o enlace.",
+              "cancelled",
+            );
+          else
+            showStatus(
+              "Se perdió la conexión con AudioFlow. Comprobá que el servidor siga encendido y volvé a intentar.",
+              "error",
+            );
         } finally {
+          events.close();
+          activeController = undefined;
+          $("#activity").hidden = true;
           $("#controls").disabled = false;
           form.setAttribute("aria-busy", "false");
           $("#go-text").textContent = "Crear mi MP3";

@@ -1,3 +1,4 @@
+import type { Reporter } from "./progress.ts";
 import { resolve4 } from "node:dns/promises";
 import { get } from "node:https";
 import type { IncomingMessage } from "node:http";
@@ -36,7 +37,11 @@ export function checkAddress(address: string) {
     throw new Failure(400, "Public IPv4 required");
 }
 
-export async function download(url: URL, signal: AbortSignal) {
+export async function download(
+  url: URL,
+  signal: AbortSignal,
+  report: Reporter = () => {},
+) {
   const [address] = ipaddr.IPv4.isValid(url.hostname)
     ? [url.hostname]
     : await resolve4(url.hostname);
@@ -58,6 +63,8 @@ export async function download(url: URL, signal: AbortSignal) {
     response.destroy();
     throw new Failure(422, "Expected a direct link without redirects");
   }
+  const total = Number(response.headers["content-length"]);
+  let lastPercent = -1;
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of response) {
@@ -65,6 +72,12 @@ export async function download(url: URL, signal: AbortSignal) {
     if (size > 32 * 1024 * 1024)
       throw new Failure(413, "Maximum input is 32 MiB");
     chunks.push(chunk);
+    const percent =
+      total > 0 ? Math.min(100, Math.floor((size / total) * 100)) : undefined;
+    if (percent !== lastPercent) {
+      report({ stage: "downloading", percent });
+      lastPercent = percent ?? -1;
+    }
   }
   return Buffer.concat(chunks);
 }

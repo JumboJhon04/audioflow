@@ -57,6 +57,16 @@ area. Quality choices explain their intended use and estimate decimal MB per
 minute and per five minutes; a higher bitrate cannot restore detail absent from
 the source.
 
+During a conversion, AudioFlow shows the current upload, download or conversion
+stage. Uploads and downloads show a percentage when the total is known; conversion
+uses an indeterminate indicator. The percentage applies to the current stage,
+not the whole operation. **Cancelar** aborts the request and stops server work;
+the conversion slot is released after cancellation is processed.
+
+YouTube downloads use the video's title as the MP3 filename. Unsupported filename
+characters are removed, Unicode accents are preserved and missing titles fall back
+to `audioflow.mp3`. Local uploads retain their original basename.
+
 The **Enlace** option accepts direct HTTPS media URLs and individual YouTube
 videos (`youtube.com/watch?v=…`, `youtu.be/…`, Shorts and embed links). YouTube
 videos must be public, without age restrictions, and at most 20 minutes long.
@@ -88,6 +98,17 @@ curl --fail --output audioflow.mp3 http://127.0.0.1:3000/convert \
 
 POST /convert returns audio/mpeg or a JSON error. Choose 128, 192 (default), 256 or 320 kbps. GET /health returns ok.
 
+For live progress, open `GET /progress/<id>` as a Server-Sent Events connection,
+then send the same ID in the `X-Conversion-Id` header of `POST /convert`. IDs accept
+8–64 letters, numbers or hyphens. Events contain `stage` and an optional `percent`.
+The UI creates a fresh UUID for each operation. Progress channels are capped at
+eight, close on completion and expire after 75 seconds. Closing the conversion
+request cancels its download or FFmpeg process; closing only the progress stream
+does not cancel the conversion. Binary API clients can continue without progress.
+
+Successful responses include a UTF-8 `filename*` in `Content-Disposition` for
+the suggested YouTube download name.
+
 ## Scope
 
 - Direct file links require public IPv4 over HTTPS on port 443 without redirects.
@@ -105,13 +126,8 @@ POST /convert returns audio/mpeg or a JSON error. Choose 128, 192 (default), 256
 Use Git Flow: keep `main` stable, integrate work into `develop` and create an
 independent `feature/<name>` branch from `develop` for each feature. Feature pull
 requests target `develop`; releases target `main`. The converter currently lives
-on `feature/converter-ui` while its pull request is open.
-
-`feature/youtube-links` is currently stacked on `feature/converter-ui` because
-the initial converter has not reached `develop`. Both feature pull requests target
-`develop`; keep the YouTube pull request in draft and mark its dependency on the
-converter pull request. After that dependency is merged with approval, update the
-YouTube branch from `develop` as needed before requesting its separate merge.
+in `develop`, including the interface and YouTube support. Start new feature
+branches from the latest `develop` and open feature pull requests against it.
 
 Write Conventional Commits in English (for example, `feat: use an orange converter
 theme`) without adding Codex as a coauthor. Include verification steps in pull
