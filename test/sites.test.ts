@@ -236,3 +236,42 @@ test("backend refuses non-local binding without a sufficiently strong configured
       error.message.includes("at least 32 characters"),
   );
 });
+
+test("Sites forwards trim bounds and MP3 bytes through the protected backend connection", async () => {
+  const request = new Request("https://site.example.org/trim", {
+    method: "POST",
+    headers: {
+      ...identity,
+      "Content-Type": "application/octet-stream",
+      "X-Trim-Start": "12.5",
+      "X-Trim-End": "40",
+    },
+    body: new Uint8Array([73, 68, 51]),
+  });
+  const response = await handleRequest(request, env, "", async (upstream) => {
+    assert.equal(upstream.url, "https://backend.example.org/trim");
+    assert.equal(
+      upstream.headers.get("authorization"),
+      "Bearer " + env.AUDIOFLOW_API_TOKEN,
+    );
+    assert.equal(upstream.headers.get("x-trim-start"), "12.5");
+    assert.equal(upstream.headers.get("x-trim-end"), "40");
+    assert.deepEqual(
+      new Uint8Array(await upstream.arrayBuffer()),
+      new Uint8Array([73, 68, 51]),
+    );
+    return new Response("clip", { headers: { "Content-Type": "audio/mpeg" } });
+  });
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "clip");
+  assert.equal(
+    (
+      await handleRequest(
+        new Request("https://site.example.org/trim", { headers: identity }),
+        env,
+        "",
+      )
+    ).status,
+    404,
+  );
+});

@@ -28,7 +28,8 @@ export async function handleRequest(
     });
   }
   const allowed =
-    (request.method === "POST" && url.pathname === "/convert") ||
+    (request.method === "POST" &&
+      ["/convert", "/trim"].includes(url.pathname)) ||
     (request.method === "GET" &&
       (url.pathname === "/health" ||
         /^\/progress\/[a-zA-Z0-9-]{8,64}$/.test(url.pathname)));
@@ -56,7 +57,13 @@ export async function handleRequest(
   const headers = new Headers({
     Authorization: "Bearer " + env.AUDIOFLOW_API_TOKEN,
   });
-  for (const name of ["Content-Type", "X-Bitrate", "X-Conversion-Id"]) {
+  for (const name of [
+    "Content-Type",
+    "X-Bitrate",
+    "X-Conversion-Id",
+    "X-Trim-Start",
+    "X-Trim-End",
+  ]) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }

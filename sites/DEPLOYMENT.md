@@ -56,6 +56,13 @@ owner-private access. The Worker proxies only `/convert`, `/progress/<id>` and
 credentials out of backend requests. MP3 and SSE responses stream through it.
 The backend token does not appear in the HTML or downloadable client code.
 
+The proxy also accepts `POST /trim` and forwards `X-Trim-Start` and `X-Trim-End`
+for post-conversion audio editing. Before deploying the editor, integrate the
+audio-trimming feature into `develop` with approval and update this deployment
+branch from that base. The proxy alone does not add the editor or FFmpeg trim
+endpoint to an older backend. Trim requests upload the existing MP3 (up to 48 MiB)
+and never re-download the video.
+
 After configuration, build and package using the Sites source workflow, then save
 and deploy that exact source version. Apply future changes through the AudioFlow
 Git Flow feature/develop process before synchronizing the Site source.
