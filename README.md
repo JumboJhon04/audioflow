@@ -88,7 +88,10 @@ does not affect the MP3 bitrate you select.
 
 ## Trim after conversion
 
-Once the MP3 is ready, use the trim editor below the original player. Set start
+Once the MP3 is ready, select **Recortar audio** beside **Guardar MP3** to open
+the trim editor. It stays collapsed until needed. **Cerrar recorte** hides the
+editor while preserving the selection and any generated clip; open it again to
+continue. Set start
 and end times as `mm:ss` or `mm:ss.mmm`, move the sliders, or select **Usar posición
 actual** while listening to the original. **Escuchar selección** previews that
 range. Select **Crear recorte**, preview the second player and choose **Guardar
