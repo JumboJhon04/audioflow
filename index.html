@@ -639,6 +639,92 @@
         font-size: 13px;
         color: var(--orange);
       }
+      #trim-panel {
+        border-top: 1px solid var(--line);
+        margin-top: 24px;
+        padding-top: 20px;
+      }
+      #trim-panel h3 {
+        margin: 0 0 5px;
+        font-size: 18px;
+      }
+      .trim-help,
+      #trim-summary {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .trim-fields {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+        margin: 18px 0;
+      }
+      .trim-point label {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .trim-point input[type="text"] {
+        width: 100%;
+        padding: 10px;
+        margin: 6px 0;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--bg);
+        color: var(--text);
+        font-variant-numeric: tabular-nums;
+      }
+      .trim-point input[type="range"] {
+        display: block;
+        width: 100%;
+        accent-color: var(--orange);
+        margin: 10px 0;
+      }
+      .trim-point button,
+      #trim-listen,
+      #trim-reset,
+      #trim-cancel {
+        border: 1px solid var(--line);
+        background: transparent;
+        border-radius: 20px;
+        padding: 8px 12px;
+        color: var(--text);
+        font-size: 12px;
+      }
+      .trim-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-top: 15px;
+      }
+      #trim-create {
+        flex: 1;
+        min-width: 170px;
+      }
+      #trim-status {
+        font-size: 13px;
+        margin: 12px 0;
+        color: var(--muted);
+      }
+      #trim-result {
+        border-left: 2px solid var(--orange);
+        padding-left: 14px;
+        margin-top: 18px;
+      }
+      #trim-result p {
+        font-size: 13px;
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 420px) {
+        .trim-fields {
+          gap: 10px;
+        }
+        .trim-point button {
+          padding: 8px;
+          font-size: 11px;
+        }
+      }
       audio {
         display: block;
         width: 100%;
@@ -988,6 +1074,84 @@
               ><svg aria-hidden="true"><use href="#icon-download" /></svg
               >Guardar MP3</a
             >
+            <section id="trim-panel" hidden aria-labelledby="trim-heading">
+              <h3 id="trim-heading">Quedate con la parte que querés</h3>
+              <p class="trim-help">
+                Escuchá el original y elegí dónde empieza y termina. El original
+                queda disponible arriba.
+              </p>
+              <fieldset id="trim-controls" disabled>
+                <div class="trim-fields">
+                  <div class="trim-point">
+                    <label for="trim-start">Inicio (min:seg)</label
+                    ><input
+                      id="trim-start"
+                      type="text"
+                      value="00:00.000"
+                      autocomplete="off"
+                      spellcheck="false"
+                    /><input
+                      id="trim-start-range"
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.01"
+                      value="0"
+                      aria-label="Mover el inicio del recorte"
+                    /><button type="button" id="trim-mark-start">
+                      Usar posición actual
+                    </button>
+                  </div>
+                  <div class="trim-point">
+                    <label for="trim-end">Fin (min:seg)</label
+                    ><input
+                      id="trim-end"
+                      type="text"
+                      value="00:00.000"
+                      autocomplete="off"
+                      spellcheck="false"
+                    /><input
+                      id="trim-end-range"
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.01"
+                      value="1"
+                      aria-label="Mover el final del recorte"
+                    /><button type="button" id="trim-mark-end">
+                      Usar posición actual
+                    </button>
+                  </div>
+                </div>
+                <p id="trim-summary" aria-live="polite"></p>
+                <div class="trim-actions">
+                  <button type="button" id="trim-listen">
+                    Escuchar selección</button
+                  ><button type="button" id="trim-reset">
+                    Usar toda la pista</button
+                  ><button type="button" id="trim-create" class="primary">
+                    Crear recorte
+                  </button>
+                </div>
+              </fieldset>
+              <button type="button" id="trim-cancel" hidden>
+                Cancelar recorte
+              </button>
+              <p id="trim-status" role="status" aria-live="polite"></p>
+              <div id="trim-result" hidden>
+                <p id="trim-name"></p>
+                <audio
+                  id="trim-preview"
+                  controls
+                  aria-label="Escuchar audio recortado"
+                ></audio
+                ><a id="trim-download" class="primary">Guardar recorte</a>
+              </div>
+              <p class="trim-help">
+                El corte conserva la calidad del MP3. Los límites pueden variar
+                unas centésimas de segundo.
+              </p>
+            </section>
           </div>
         </form>
       </main>
@@ -1027,6 +1191,12 @@
       };
       const number = new Intl.NumberFormat("es", { maximumFractionDigits: 2 });
       let audioUrl, activeController;
+      let trimSource,
+        trimUrl,
+        trimController,
+        trimDuration = 0,
+        selectionPreview = false;
+      let originalName = "audioflow.mp3";
       $("#cancel").onclick = () => {
         if (activeController) {
           $("#cancel").disabled = true;
@@ -1048,6 +1218,7 @@
         out.dataset.state = state;
       }
       function resetResult() {
+        clearTrim();
         out.textContent = "";
         delete out.dataset.state;
         result.hidden = true;
@@ -1267,6 +1438,7 @@
             : serverName || "audioflow.mp3";
           $("#result-name").textContent = $("#download").download;
           result.hidden = false;
+          setupTrim(blob, $("#download").download);
           showStatus(
             `Listo para escuchar · ${bitrate} kbps · ${number.format(blob.size / 1000000)} MB`,
             "success",
@@ -1289,6 +1461,207 @@
           $("#controls").disabled = false;
           form.setAttribute("aria-busy", "false");
           $("#go-text").textContent = "Crear mi MP3";
+        }
+      };
+
+      function formatTime(seconds) {
+        const ms = Math.max(0, Math.floor(seconds * 1000));
+        return (
+          String(Math.floor(ms / 60000)).padStart(2, "0") +
+          ":" +
+          String(Math.floor(ms / 1000) % 60).padStart(2, "0") +
+          "." +
+          String(ms % 1000).padStart(3, "0")
+        );
+      }
+      function parseTime(value) {
+        const match = value.trim().match(/^(\d+):([0-5]\d)(?:[.,](\d{1,3}))?$/);
+        return match
+          ? Number(match[1]) * 60 +
+              Number(match[2]) +
+              Number("0." + (match[3] || "0"))
+          : NaN;
+      }
+      function clearClip() {
+        $("#trim-preview").pause();
+        $("#trim-preview").removeAttribute("src");
+        $("#trim-download").removeAttribute("href");
+        $("#trim-result").hidden = true;
+        if (trimUrl) URL.revokeObjectURL(trimUrl);
+        trimUrl = undefined;
+      }
+      function clearTrim() {
+        trimController?.abort();
+        trimController = undefined;
+        trimSource = undefined;
+        trimDuration = 0;
+        selectionPreview = false;
+        $("#trim-panel").hidden = true;
+        $("#trim-controls").disabled = true;
+        $("#trim-cancel").hidden = true;
+        $("#trim-status").textContent = "";
+        clearClip();
+      }
+      function selectedRange() {
+        const start = parseTime($("#trim-start").value),
+          end = parseTime($("#trim-end").value);
+        const valid =
+          Number.isFinite(start) &&
+          Number.isFinite(end) &&
+          start >= 0 &&
+          end - start >= 0.1 - 0.000001 &&
+          end <= trimDuration + 0.001;
+        return { start, end, valid };
+      }
+      function updateSelection() {
+        selectionPreview = false;
+        $("audio").pause();
+        clearClip();
+        const { start, end, valid } = selectedRange();
+        $("#trim-create").disabled = $("#trim-listen").disabled = !valid;
+        $("#trim-summary").textContent = valid
+          ? `Selección: ${formatTime(start)} a ${formatTime(end)} · Duración: ${formatTime(end - start)}`
+          : "Ingresá tiempos como 01:25.500. El fin debe estar después del inicio y dentro de la pista (mínimo 0,1 s).";
+        if (Number.isFinite(start))
+          $("#trim-start-range").value = Math.min(
+            trimDuration,
+            Math.max(0, start),
+          );
+        if (Number.isFinite(end))
+          $("#trim-end-range").value = Math.min(trimDuration, Math.max(0, end));
+        $("#trim-status").textContent = "";
+      }
+      function setupTrim(blob, name) {
+        trimSource = blob;
+        originalName = name;
+        $("#trim-panel").hidden = false;
+        $("#trim-controls").disabled = true;
+        $("#trim-status").textContent = "Leyendo la duración del audio…";
+        const audio = $("audio");
+        const ready = () => {
+          if (trimSource !== blob) return;
+          if (!Number.isFinite(audio.duration) || audio.duration <= 0) {
+            $("#trim-status").textContent =
+              "No pudimos leer la duración para recortar. Podés guardar el original.";
+            return;
+          }
+          trimDuration = audio.duration;
+          for (const id of ["trim-start-range", "trim-end-range"])
+            $("#" + id).max = trimDuration;
+          $("#trim-start").value = formatTime(0);
+          $("#trim-end").value = formatTime(trimDuration);
+          $("#trim-controls").disabled = false;
+          updateSelection();
+        };
+        audio.onloadedmetadata = ready;
+        if (audio.readyState >= 1) ready();
+      }
+      for (const side of ["start", "end"]) {
+        $("#trim-" + side).oninput = updateSelection;
+        $("#trim-" + side).onkeydown = (event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            updateSelection();
+          }
+        };
+        $("#trim-" + side + "-range").oninput = (event) => {
+          $("#trim-" + side).value = formatTime(Number(event.target.value));
+          updateSelection();
+        };
+        $("#trim-mark-" + side).onclick = () => {
+          $("#trim-" + side).value = formatTime(
+            Math.min(trimDuration, $("audio").currentTime),
+          );
+          updateSelection();
+        };
+      }
+      $("#trim-reset").onclick = () => {
+        $("#trim-start").value = formatTime(0);
+        $("#trim-end").value = formatTime(trimDuration);
+        updateSelection();
+      };
+      $("#trim-listen").onclick = async () => {
+        const { start, valid } = selectedRange();
+        if (!valid) return;
+        $("audio").currentTime = start;
+        selectionPreview = true;
+        try {
+          await $("audio").play();
+        } catch {
+          selectionPreview = false;
+          $("#trim-status").textContent =
+            "Usá el reproductor para escuchar el original.";
+        }
+      };
+      $("audio").addEventListener("timeupdate", () => {
+        if (selectionPreview && $("audio").currentTime >= selectedRange().end) {
+          $("audio").pause();
+          selectionPreview = false;
+        }
+      });
+      $("#trim-cancel").onclick = () => trimController?.abort();
+      $("#trim-create").onclick = async () => {
+        const { start, end, valid } = selectedRange();
+        if (!valid || !trimSource || trimController) return;
+        const source = trimSource,
+          controller = new AbortController();
+        trimController = controller;
+        clearClip();
+        $("audio").pause();
+        selectionPreview = false;
+        $("#controls").disabled = $("#trim-controls").disabled = true;
+        $("#trim-cancel").hidden = false;
+        $("#trim-status").textContent = "Creando tu recorte…";
+        try {
+          const response = await fetch("/trim", {
+            method: "POST",
+            signal: controller.signal,
+            headers: {
+              "Content-Type": "application/octet-stream",
+              "X-Trim-Start": String(start),
+              "X-Trim-End": String(end),
+            },
+            body: source,
+          });
+          if (!response.ok) {
+            const messages = {
+              400: "Revisá los tiempos: deben estar dentro de la pista y el fin después del inicio.",
+              413: "El audio supera el límite de 48 MiB para recortar.",
+              422: "No pudimos leer este MP3 para recortarlo.",
+              429: "Hay otra operación en curso. Esperá un momento.",
+              500: "Falta FFmpeg o ffprobe en el servidor.",
+              504: "Se agotó el tiempo del recorte. Probá una selección más corta.",
+            };
+            $("#trim-status").textContent =
+              messages[response.status] ||
+              "No pudimos crear el recorte. El original sigue disponible.";
+            return;
+          }
+          const blob = await response.blob();
+          if (trimSource !== source || controller.signal.aborted) return;
+          trimUrl = URL.createObjectURL(blob);
+          $("#trim-preview").src = $("#trim-download").href = trimUrl;
+          const name =
+            Array.from(originalName.replace(/\.mp3$/i, ""))
+              .slice(0, 120)
+              .join("") + "-recorte.mp3";
+          $("#trim-download").download = name;
+          $("#trim-name").textContent = name;
+          $("#trim-result").hidden = false;
+          $("#trim-status").textContent =
+            "Recorte listo. Escuchalo y guardalo; el original sigue intacto.";
+        } catch {
+          if (trimSource === source)
+            $("#trim-status").textContent = controller.signal.aborted
+              ? "Recorte cancelado. El original sigue disponible."
+              : "No pudimos conectar con el servidor. El original sigue disponible.";
+        } finally {
+          if (trimController === controller) {
+            trimController = undefined;
+            $("#trim-cancel").hidden = true;
+            $("#controls").disabled = false;
+            $("#trim-controls").disabled = !trimSource;
+          }
         }
       };
     </script>

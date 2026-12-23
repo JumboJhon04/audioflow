@@ -1,3 +1,4 @@
+import { trimAudio, validateTrimRange } from "./trim.ts";
 import { readFileSync } from "node:fs";
 const page = readFileSync(new URL("../index.html", import.meta.url));
 import { createServer } from "node:http";
@@ -77,7 +78,11 @@ export function api(
     signal,
     report,
   ) => downloadYouTube(url, signal, undefined, report),
-  options: { timeoutMs?: number; convert?: typeof convert } = {},
+  options: {
+    timeoutMs?: number;
+    convert?: typeof convert;
+    trim?: typeof trimAudio;
+  } = {},
 ) {
   const progress = new ProgressHub();
   let busy = false;
@@ -113,11 +118,16 @@ export function api(
       progress.connect(progressRoute[1], res);
       return;
     }
-    if (req.method !== "POST" || req.url !== "/convert") {
+    const trimming = req.url === "/trim";
+    if (req.method !== "POST" || (!trimming && req.url !== "/convert")) {
       fail(404, "Unknown route");
       return;
     }
     const upload = req.headers["content-type"] === "application/octet-stream";
+    if (trimming && !upload) {
+      fail(415, "Expected MP3 bytes");
+      return;
+    }
     if (
       !upload &&
       req.headers["content-type"]?.split(";")[0] !== "application/json"
@@ -145,7 +155,11 @@ export function api(
     try {
       busy = true;
       acquired = true;
-      const limit = upload ? 32 * 1024 * 1024 : 8192;
+      const limit = trimming
+        ? 48 * 1024 * 1024
+        : upload
+          ? 32 * 1024 * 1024
+          : 8192;
       const body = await new Promise<Buffer>((resolve, reject) => {
         const chunks: Buffer[] = [];
         let size = 0,
@@ -194,6 +208,27 @@ export function api(
         signal.addEventListener("abort", abort, { once: true });
         if (signal.aborted) abort();
       });
+      if (trimming) {
+        const start = Number(req.headers["x-trim-start"] ?? NaN);
+        const end = Number(req.headers["x-trim-end"] ?? NaN);
+        validateTrimRange(start, end);
+        report({ stage: "converting" });
+        const clip = await (options.trim ?? trimAudio)(
+          body,
+          start,
+          end,
+          signal,
+        );
+        signal.throwIfAborted();
+        report({ stage: "done", percent: 100 });
+        res
+          .writeHead(200, {
+            "Content-Type": "audio/mpeg",
+            "Content-Disposition": disposition("audioflow-recorte.mp3"),
+          })
+          .end(clip);
+        return;
+      }
       const { url, bitrate = 192 } = upload
         ? { bitrate: Number(req.headers["x-bitrate"] ?? 192), url: null }
         : (JSON.parse(body.toString()) ?? {});

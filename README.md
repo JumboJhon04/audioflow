@@ -86,6 +86,29 @@ To test with public licensed media, paste the official Blender upload of
 select **Crear mi MP3**. This downloads only the audio track; video resolution
 does not affect the MP3 bitrate you select.
 
+## Trim after conversion
+
+Once the MP3 is ready, use the trim editor below the original player. Set start
+and end times as `mm:ss` or `mm:ss.mmm`, move the sliders, or select **Usar posición
+actual** while listening to the original. **Escuchar selección** previews that
+range. Select **Crear recorte**, preview the second player and choose **Guardar
+recorte**. Its filename ends in `-recorte.mp3`; the original download stays available.
+
+Each cut uses the original converted MP3 kept in the browser, so making another
+cut does not download the video again or trim an already trimmed copy. **Usar toda
+la pista** resets the selection. Changing the selection discards only the previous
+clip, and starting a new conversion clears the editor. **Cancelar recorte** aborts
+the server request without discarding the original.
+
+Trimming copies MP3 frames without re-encoding. Boundaries can differ by a few
+hundredths of a second. Selections must be at least 0.1 seconds long and within
+the original duration. Trim uploads are capped at 48 MiB and share the converter's
+single worker and 60-second deadline. Temporary files are removed afterward.
+
+`POST /trim` accepts the MP3 bytes as `application/octet-stream`, with start and
+end seconds in `X-Trim-Start` and `X-Trim-End`. It returns `audio/mpeg` or a JSON
+error. This endpoint has no URL input and cannot download remote media.
+
 ## Convert from the command line
 
 Replace the example URL with a direct link to media you have permission to download.
