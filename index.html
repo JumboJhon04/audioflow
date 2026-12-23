@@ -1226,6 +1226,12 @@
           if (!response.ok) {
             const problem = await response.json().catch(() => ({}));
             const sourceMessages = {
+              SERVICE_NOT_CONFIGURED:
+                "AudioFlow todavía no está conectado al servicio de conversión.",
+              AUTH_REQUIRED:
+                "Iniciá sesión para usar AudioFlow. Si el problema continúa, revisá la conexión con el servicio de conversión.",
+              UPSTREAM_UNAVAILABLE:
+                "El servicio de conversión todavía no responde. Puede estar iniciándose; esperá un momento y probá de nuevo.",
               YOUTUBE_URL_INVALID:
                 "Pegá el enlace de un solo video de YouTube, como youtube.com/watch?v=… o youtu.be/…; no el de un canal o una lista.",
               YTDLP_UNAVAILABLE:
