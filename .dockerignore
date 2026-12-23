@@ -1,0 +1,15 @@
+.git
+.github
+.openai
+node_modules
+dist
+tmp
+downloads
+uploads
+coverage
+.env
+.env.*
+*.log
+test
+sites
+scripts

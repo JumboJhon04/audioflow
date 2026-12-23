@@ -121,6 +121,16 @@ the suggested YouTube download name.
   real HTTP responses using ffprobe. Unit tests cover URL validation, downloader
   options and failure mapping. CI does not contact YouTube or require yt-dlp.
 
+## Hosting on ChatGPT Sites
+
+The interface and streaming proxy can run on Sites. FFmpeg and yt-dlp run in a
+separate Docker backend. See [Sites deployment instructions](sites/DEPLOYMENT.md)
+for the backend, private access, environment settings and build commands.
+
+`npm run build:site` creates the Sites Worker artifact. A registered Site alone
+is not a deployment: the backend HTTPS URL and matching secret must be configured
+and verified before publication.
+
 ## Development
 
 Use Git Flow: keep `main` stable, integrate work into `develop` and create an

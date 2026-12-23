@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: audioflow-api
+    runtime: docker
+    plan: free
+    branch: feature/sites-deployment
+    autoDeployTrigger: "off"
+    healthCheckPath: /health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: AUDIOFLOW_API_TOKEN
+        generateValue: true

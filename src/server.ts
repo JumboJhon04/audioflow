@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 const page = readFileSync(new URL("../index.html", import.meta.url));
 import { createServer } from "node:http";
@@ -77,9 +78,14 @@ export function api(
     signal,
     report,
   ) => downloadYouTube(url, signal, undefined, report),
-  options: { timeoutMs?: number; convert?: typeof convert } = {},
+  options: {
+    timeoutMs?: number;
+    convert?: typeof convert;
+    apiToken?: string;
+  } = {},
 ) {
   const progress = new ProgressHub();
+  const apiToken = options.apiToken ?? process.env.AUDIOFLOW_API_TOKEN;
   let busy = false;
   return createServer(async (req, res) => {
     const fail = (status: number, error: string, code?: string) => {
@@ -95,6 +101,17 @@ export function api(
         .writeHead(status, { "Content-Type": "application/json" })
         .end(JSON.stringify({ error, code }));
     };
+    if (apiToken && req.url !== "/health") {
+      const provided = Buffer.from(req.headers.authorization ?? "");
+      const expected = Buffer.from("Bearer " + apiToken);
+      if (
+        provided.length !== expected.length ||
+        !timingSafeEqual(provided, expected)
+      ) {
+        fail(401, "Unauthorized", "AUTH_REQUIRED");
+        return;
+      }
+    }
     if (req.method === "GET" && req.url === "/") {
       res
         .writeHead(200, {
@@ -236,7 +253,19 @@ export function api(
     }
   });
 }
-if (import.meta.main)
-  api().listen(3000, "127.0.0.1", () =>
-    console.log("AudioFlow http://127.0.0.1:3000"),
+if (import.meta.main) {
+  const host = process.env.HOST || "127.0.0.1";
+  const port = Number(process.env.PORT || 3000);
+  if (!Number.isInteger(port) || port < 1 || port > 65535)
+    throw new Error("PORT must be between 1 and 65535");
+  if (
+    !["127.0.0.1", "localhost", "::1"].includes(host) &&
+    (process.env.AUDIOFLOW_API_TOKEN?.length ?? 0) < 32
+  )
+    throw new Error(
+      "AUDIOFLOW_API_TOKEN must contain at least 32 characters for non-local access",
+    );
+  api().listen(port, host, () =>
+    console.log(`AudioFlow http://${host}:${port}`),
   );
+}

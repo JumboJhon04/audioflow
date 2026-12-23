@@ -1226,6 +1226,12 @@
           if (!response.ok) {
             const problem = await response.json().catch(() => ({}));
             const sourceMessages = {
+              SERVICE_NOT_CONFIGURED:
+                "AudioFlow todav�a no est� conectado al servicio de conversi�n.",
+              AUTH_REQUIRED:
+                "Inici� sesi�n para usar AudioFlow. Si el problema contin�a, revis� la conexi�n con el servicio de conversi�n.",
+              UPSTREAM_UNAVAILABLE:
+                "El servicio de conversi�n todav�a no responde. Puede estar inici�ndose; esper� un momento y prob� de nuevo.",
               YOUTUBE_URL_INVALID:
                 "Pegá el enlace de un solo video de YouTube, como youtube.com/watch?v=… o youtu.be/…; no el de un canal o una lista.",
               YTDLP_UNAVAILABLE:
